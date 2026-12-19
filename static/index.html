@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>VR200 Pi Remote</title>
+  <style>
+    :root {
+      --bg: #0e1210;
+      --panel: #151b18;
+      --panel-2: #1c2420;
+      --border: #2a362f;
+      --text: #e9f0eb;
+      --muted: #93a398;
+      --green: #00b870;
+      --green-dim: #00b8702e;
+      --amber: #f0a500;
+      --red: #e5484d;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(14, 18, 16, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+    .dot.serial { background: var(--green); }
+    .dot.demo { background: var(--amber); }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.green { color: #6df5b8; border-color: var(--green); background: var(--green-dim); }
+    .pill.amber { color: #ffd67a; border-color: var(--amber); background: #f0a50026; }
+    .pill.red { color: #ff9c9f; border-color: var(--red); background: #e5484d26; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, button, input[type="text"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover:not(:disabled) { background: #24302a; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .primary { background: var(--green); color: #052015; border-color: var(--green); font-weight: 700; }
+    .amber { background: var(--amber); color: #201400; border-color: var(--amber); font-weight: 700; }
+    .danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .c4 { grid-column: span 4; }
+    .c6 { grid-column: span 6; }
+    .c8 { grid-column: span 8; }
+    .c12 { grid-column: span 12; }
+    @media (max-width: 900px) { .c4, .c6, .c8 { grid-column: span 12; } }
+
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      max-width: 260px; width: 100%; margin: 2px auto;
+    }
+    .dpad button { height: 58px; font-size: 20px; font-weight: 700; }
+    .empty { visibility: hidden; }
+
+    .slider { display: grid; grid-template-columns: 90px 1fr 56px; gap: 8px; align-items: center; font-size: 12.5px; }
+    .slider input { width: 100%; accent-color: var(--green); }
+    .mono { font-family: var(--mono); }
+
+    canvas {
+      width: 100%; background: #0a0d0b; border: 1px solid var(--border); border-radius: 10px; display: block;
+    }
+    #ldsCanvas { height: 320px; }
+    #usCanvas { height: 220px; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 7px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+    .stat .k { font-size: 10.5px; color: var(--muted); }
+    .stat .v { font-size: 14px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+    .stat.warn { border-color: var(--amber); background: #2b2108; }
+    .stat.bad { border-color: var(--red); background: #2b0f12; }
+
+    .meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; gap: 6px; }
+    .log {
+      background: #0a0d0b; border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+      height: 110px; overflow-y: auto; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
+    }
+    .TX { color: #6df5b8; } .RX { color: #c7d9cd; } .SYS { color: #ffd67a; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; text-transform: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="dot" class="dot"></span>
+      <span>VR200 Pi Remote</span>
+      <span id="modePill" class="pill">Getrennt</span>
+      <span id="tmPill" class="pill">TestMode: AUS</span>
+      <span id="battPill" class="pill mono">Akku: —</span>
+    </div>
+    <div class="row">
+      <select id="portSel"></select>
+      <button id="refreshBtn" title="Ports neu suchen">↻</button>
+      <button id="connectBtn" class="primary">Verbinden</button>
+      <button id="demoBtn">Demo</button>
+      <button id="disconnectBtn" disabled>Trennen</button>
+      <button id="tmBtn" class="amber" disabled>TestMode EIN</button>
+      <button id="estopBtn" class="danger" disabled>■ STOPP</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Remote -->
+    <section class="card c4">
+      <h2><span>Remote</span><span class="pill">WASD / Pfeile</span></h2>
+      <div class="dpad">
+        <div class="empty"></div>
+        <button data-drive="fwd">▲</button>
+        <div class="empty"></div>
+        <button data-drive="left">◀</button>
+        <button data-drive="stop" class="danger">■</button>
+        <button data-drive="right">▶</button>
+        <div class="empty"></div>
+        <button data-drive="back">▼</button>
+        <div class="empty"></div>
+      </div>
+      <div class="slider">
+        <span>Tempo</span>
+        <input id="spd" type="range" min="50" max="350" step="10" value="160" />
+        <span id="spdV" class="mono">160</span>
+      </div>
+      <div class="slider">
+        <span>Distanz</span>
+        <input id="dist" type="range" min="50" max="1000" step="50" value="250" />
+        <span id="distV" class="mono">250 mm</span>
+      </div>
+      <div class="row">
+        <button id="vacOn">Sauger 50%</button>
+        <button id="vacOff">Sauger AUS</button>
+        <button id="brushOn">Bürste AN</button>
+        <button id="brushOff">Bürste AUS</button>
+        <button id="sideOn">Seitenb. AN</button>
+        <button id="sideOff">Seitenb. AUS</button>
+      </div>
+      <div class="row">
+        <button id="cleanBtn">Clean</button>
+        <button id="spotBtn">Spot</button>
+        <button id="cleanStopBtn">Clean Stop</button>
+      </div>
+      <div class="row" style="font-size:12px;color:var(--muted);">
+        <label class="chk"><input id="watchdogChk" type="checkbox" checked /> Sicherheits-Watchdog</label>
+        <label class="chk"><input id="autoChargeChk" type="checkbox" checked /> Auto-Pause (Laden)</label>
+      </div>
+    </section>
+
+    <!-- LiDAR -->
+    <section class="card c8">
+      <h2>
+        <span>360° LiDAR (LDS)</span>
+        <span class="row">
+          <span id="ldsHz" class="pill mono">0.00 Hz</span>
+          <label class="chk"><input id="ldsAuto" type="checkbox" /> Auto</label>
+          <button id="ldsOn" class="primary">LDS AN</button>
+          <button id="ldsOff">LDS AUS</button>
+        </span>
+      </h2>
+      <canvas id="ldsCanvas" width="760" height="320"></canvas>
+      <div class="meta">
+        <span id="ldsInfo" class="mono">0 Punkte</span>
+        <span id="ldsErrs" class="mono"></span>
+      </div>
+    </section>
+
+    <!-- Ultraschall -->
+    <section class="card c6">
+      <h2>
+        <span>Ultraschall (9 Zonen)</span>
+        <span id="usBadge" class="pill">—</span>
+      </h2>
+      <canvas id="usCanvas" width="540" height="220"></canvas>
+      <div class="meta">
+        <span>Farben: &lt; 20 cm rot · &lt; 50 cm gelb · ≥ 50 cm grün</span>
+        <span id="wallVal" class="mono">Wand: —</span>
+      </div>
+    </section>
+
+    <!-- Telemetrie & Sicherheit -->
+    <section class="card c6">
+      <h2>
+        <span>Akku & Sicherheit</span>
+        <span id="idlePill" class="pill mono"></span>
+      </h2>
+      <div id="stats" class="stats"></div>
+      <div id="safetyNote" style="font-size:12px;color:var(--amber);"></div>
+    </section>
+
+    <!-- Konsole -->
+    <section class="card c12">
+      <h2><span>Konsole</span><span class="pill mono">115200 8N1</span></h2>
+      <div id="log" class="log"></div>
+      <form id="cmdForm" class="row">
+        <input id="cmdInput" type="text" placeholder="Befehl z. B. GetVersion, PlaySound 1, GetErr ..." style="flex:1;font-family:var(--mono);" />
+        <button type="submit" class="primary">Senden</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const S = { connected: false, mode: "disconnected", testMode: false, telTimer: null, ldsTimer: null };
+
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const r = await fetch(path, opts);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      return d;
+    }
+
+    function applyStatus(st) {
+      S.connected = !!st.connected;
+      S.mode = st.mode || "disconnected";
+      S.testMode = !!st.testMode;
+
+      $("dot").className = "dot" + (S.mode === "serial" ? " serial" : S.mode === "demo" ? " demo" : "");
+      $("modePill").textContent = S.mode === "serial" ? st.port : S.mode === "demo" ? "Demo" : "Getrennt";
+      $("modePill").className = "pill" + (S.mode === "serial" ? " green" : S.mode === "demo" ? " amber" : "");
+      $("tmPill").textContent = S.testMode ? "TestMode: EIN" : "TestMode: AUS";
+      $("tmPill").className = "pill" + (S.testMode ? " amber" : "");
+      $("tmBtn").textContent = S.testMode ? "TestMode AUS" : "TestMode EIN";
+      $("tmBtn").disabled = !S.connected;
+      $("disconnectBtn").disabled = !S.connected;
+      $("estopBtn").disabled = !S.connected;
+      $("connectBtn").disabled = S.connected;
+      $("demoBtn").disabled = S.connected;
+
+      $("idlePill").textContent = st.idleLeftSec != null ? `Auto-Pause: ${st.idleLeftSec}s` : "";
+      $("safetyNote").textContent = st.lastSafetyEvent ? `Watchdog: ${st.lastSafetyEvent}` : "";
+
+      if (Array.isArray(st.ports)) {
+        const sel = $("portSel");
+        const prev = sel.value;
+        sel.innerHTML = "";
+        if (!st.ports.length) {
+          sel.innerHTML = `<option value="">Kein USB-Port</option>`;
+        } else {
+          for (const p of st.ports) {
+            const o = document.createElement("option");
+            o.value = p.device;
+            o.textContent = p.label;
+            sel.appendChild(o);
+          }
+          if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+        }
+      }
+    }
+
+    async function send(cmd, autoTestMode = false) {
+      if (!S.connected) return;
+      try {
+        const res = await api("/api/command", "POST", { command: cmd, autoTestMode });
+        if (res.status) applyStatus(res.status);
+        refreshLog();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function refreshLog() {
+      try {
+        const d = await api("/api/log");
+        const el = $("log");
+        el.innerHTML = d.log.map((l) => {
+          const esc = String(l.text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+          return `<div><span style="color:#5f7065">${l.ts}</span> <span class="${l.dir}">[${l.dir}] ${esc}</span></div>`;
+        }).join("");
+        el.scrollTop = el.scrollHeight;
+      } catch (_) {}
+    }
+
+    function drawLDS(points, hz, errors) {
+      const c = $("ldsCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+      const maxMM = 4000, maxR = Math.min(w, h) / 2 - 18;
+      ctx.fillStyle = "#0a0d0b";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#1f2b24"; ctx.fillStyle = "#5f7366"; ctx.font = "11px monospace";
+      for (let m = 1; m <= 4; m++) {
+        const r = (m * 1000 / maxMM) * maxR;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillText(`${m}m`, cx + 4, cy - r + 12);
+      }
+      ctx.beginPath(); ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+      ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR); ctx.stroke();
+
+      ctx.fillStyle = "#00b870";
+      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+
+      let valid = 0;
+      for (const [ang, dist, inten, err] of points || []) {
+        if (err !== 0 || dist <= 0 || dist > maxMM) continue;
+        valid++;
+        const rad = ((ang - 90) * Math.PI) / 180;
+        const r = (dist / maxMM) * maxR;
+        const alpha = Math.max(0.4, Math.min(1, inten / 1800));
+        ctx.fillStyle = `rgba(0, 230, 140, ${alpha.toFixed(2)})`;
+        ctx.fillRect(cx + Math.cos(rad) * r - 2, cy + Math.sin(rad) * r - 2, 4, 4);
+      }
+      $("ldsHz").textContent = `${Number(hz || 0).toFixed(2)} Hz`;
+      $("ldsInfo").textContent = `${valid} gültige Punkte`;
+      const errTxt = Object.entries(errors || {}).filter(([k]) => k !== "0").map(([k, v]) => `${k}:${v}`).join(" · ");
+      $("ldsErrs").textContent = errTxt ? `Codes: ${errTxt}` : "";
+    }
+
+    function drawUltrasound(zones, active) {
+      const c = $("usCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.fillStyle = "#0a0d0b";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2, cy = h - 24;
+      const maxR = Math.min(w * 0.44, h - 42);
+
+      // VR200 Halbkreis unten
+      ctx.fillStyle = "#1c2420";
+      ctx.strokeStyle = "#3a4d42";
+      ctx.beginPath(); ctx.arc(cx, cy, 24, Math.PI, 0); ctx.fill(); ctx.stroke();
+
+      if (!active) {
+        $("usBadge").textContent = "US_OFF";
+        $("usBadge").className = "pill";
+        ctx.fillStyle = "#93a398";
+        ctx.font = "14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Ultraschall deaktiviert (US_OFF)", cx, h / 2 - 10);
+        return;
+      }
+      $("usBadge").textContent = "US_ON";
+      $("usBadge").className = "pill green";
+
+      // 9 Sektoren von links (-155°) bis rechts (-25°)
+      const startDeg = -155, endDeg = -25, step = (endDeg - startDeg) / 9;
+      ctx.textAlign = "center";
+      zones.forEach((z, i) => {
+        const a1 = ((startDeg + i * step) * Math.PI) / 180;
+        const a2 = ((startDeg + (i + 1) * step) * Math.PI) / 180;
+        const mm = z.mm;
+        const clamped = mm == null ? 0 : Math.min(1000, mm);
+        const r = Math.max(30, (clamped / 1000) * maxR + 24);
+        let col = "#00b870";
+        if (mm != null && mm < 200) col = "#e5484d";
+        else if (mm != null && mm < 500) col = "#f0a500";
+
+        ctx.fillStyle = mm == null ? "#1f2723" : col + "55";
+        ctx.strokeStyle = mm == null ? "#33423a" : col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, a1 + 0.03, a2 - 0.03);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const mid = (a1 + a2) / 2;
+        const tx = cx + Math.cos(mid) * (maxR + 10);
+        const ty = cy + Math.sin(mid) * (maxR + 10);
+        ctx.fillStyle = "#cfe2d5";
+        ctx.font = "11px monospace";
+        ctx.fillText(mm == null ? "—" : `${Math.round(mm / 10)}cm`, tx, ty);
+      });
+    }
+
+    async function refreshTelemetry() {
+      if (!S.connected) return;
+      try {
+        const d = await api("/api/telemetry");
+        if (d.status) applyStatus(d.status);
+        drawUltrasound(d.ultrasound || [], !!d.ultrasoundActive);
+        const c = d.charger || {}, a = d.analog || {}, dg = d.digital || {};
+        $("battPill").textContent = `Akku: ${c.FuelPercent || "—"}% (${c.VBattV || "—"}V)`;
+        $("battPill").className = "pill mono" + (Number(c.FuelPercent) < 20 ? " red" : c.ChargingActive === "1" ? " green" : "");
+        $("wallVal").textContent = `Wand: ${a.WallSensor ? a.WallSensor + " mm" : "—"}`;
+
+        const cards = [
+          ["Akku", `${c.FuelPercent || "—"} %`, Number(c.FuelPercent) < 20 ? "bad" : ""],
+          ["Spannung", `${c.VBattV || "—"} V`, ""],
+          ["Status", c.ChargingActive === "1" ? "Lädt" : "Entlädt", ""],
+          ["Staubbehälter", dg.SNSR_DUSTBIN_IS_IN === "1" ? "DRIN" : "FEHLT", dg.SNSR_DUSTBIN_IS_IN === "1" ? "" : "warn"],
+          ["Räder hoch", (dg.SNSR_LEFT_WHEEL_EXTENDED === "1" || dg.SNSR_RIGHT_WHEEL_EXTENDED === "1") ? "JA" : "NEIN",
+            (dg.SNSR_LEFT_WHEEL_EXTENDED === "1" || dg.SNSR_RIGHT_WHEEL_EXTENDED === "1") ? "bad" : ""],
+          ["Bumper", ["LSIDEBIT","LFRONTBIT","LLDSBIT","RSIDEBIT","RFRONTBIT","RLDSBIT"].some((k) => dg[k] === "1") ? "KONTAKT" : "frei",
+            ["LSIDEBIT","LFRONTBIT","LLDSBIT","RSIDEBIT","RFRONTBIT","RLDSBIT"].some((k) => dg[k] === "1") ? "warn" : ""],
+        ];
+        $("stats").innerHTML = cards.map(([k, v, cls]) => `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+      } catch (_) {}
+    }
+
+    async function refreshLDS() {
+      if (!S.connected) return;
+      try {
+        const d = await api("/api/lds");
+        drawLDS(d.points, d.hz, d.errors);
+      } catch (_) {}
+    }
+
+    function startPolling() {
+      stopPolling();
+      refreshTelemetry();
+      S.telTimer = setInterval(refreshTelemetry, 1000);
+    }
+    function stopPolling() {
+      if (S.telTimer) { clearInterval(S.telTimer); S.telTimer = null; }
+      if (S.ldsTimer) { clearInterval(S.ldsTimer); S.ldsTimer = null; }
+      $("ldsAuto").checked = false;
+    }
+    function setLdsAuto(on) {
+      $("ldsAuto").checked = on;
+      if (S.ldsTimer) { clearInterval(S.ldsTimer); S.ldsTimer = null; }
+      if (on && S.connected) {
+        refreshLDS();
+        S.ldsTimer = setInterval(refreshLDS, 450);
+      }
+    }
+
+    // Events
+    $("refreshBtn").onclick = async () => applyStatus(await api("/api/status"));
+    $("connectBtn").onclick = async () => {
+      try {
+        applyStatus(await api("/api/connect", "POST", { port: $("portSel").value || null }));
+        startPolling(); refreshLog();
+      } catch (e) { alert(e.message); }
+    };
+    $("demoBtn").onclick = async () => {
+      applyStatus(await api("/api/connect", "POST", { demo: true }));
+      startPolling(); refreshLog();
+    };
+    $("disconnectBtn").onclick = async () => {
+      stopPolling();
+      applyStatus(await api("/api/disconnect", "POST"));
+      refreshLog();
+    };
+    $("tmBtn").onclick = () => send(S.testMode ? "TestMode Off" : "TestMode On");
+    $("estopBtn").onclick = async () => {
+      applyStatus((await api("/api/estop", "POST")).status);
+      setLdsAuto(false);
+      refreshLog();
+    };
+
+    $("spd").oninput = (e) => $("spdV").textContent = e.target.value;
+    $("dist").oninput = (e) => $("distV").textContent = `${e.target.value} mm`;
+
+    async function drive(dir) {
+      if (!S.connected) return;
+      if (dir === "stop") return send("SetMotor LWheelDisable RWheelDisable");
+      const s = Number($("spd").value), d = Number($("dist").value);
+      let l = 0, r = 0;
+      if (dir === "fwd") { l = d; r = d; }
+      if (dir === "back") { l = -d; r = -d; }
+      if (dir === "left") { l = -Math.round(d * 0.6); r = Math.round(d * 0.6); }
+      if (dir === "right") { l = Math.round(d * 0.6); r = -Math.round(d * 0.6); }
+      await send(`SetMotor LWheelDist ${l} RWheelDist ${r} Speed ${s}`, true);
+    }
+    document.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => drive(b.dataset.drive)));
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "SELECT"].includes(document.activeElement.tagName) || !S.connected) return;
+      const k = e.key.toLowerCase();
+      if (k === "w" || e.key === "ArrowUp") { e.preventDefault(); drive("fwd"); }
+      else if (k === "s" || e.key === "ArrowDown") { e.preventDefault(); drive("back"); }
+      else if (k === "a" || e.key === "ArrowLeft") { e.preventDefault(); drive("left"); }
+      else if (k === "d" || e.key === "ArrowRight") { e.preventDefault(); drive("right"); }
+      else if (e.key === " ") { e.preventDefault(); drive("stop"); }
+    });
+
+    $("vacOn").onclick = () => send("SetMotor VacuumOn VacuumSpeed 50", true);
+    $("vacOff").onclick = () => send("SetMotor VacuumOff");
+    $("brushOn").onclick = () => send("SetMotor Brush RPM 1200", true);
+    $("brushOff").onclick = () => send("SetMotor BrushDisable");
+    $("sideOn").onclick = () => send("SetMotor SideBrushEnable", true);
+    $("sideOff").onclick = () => send("SetMotor SideBrushDisable");
+    $("cleanBtn").onclick = () => send("Clean");
+    $("spotBtn").onclick = () => send("Clean Spot");
+    $("cleanStopBtn").onclick = () => send("Clean Stop");
+
+    $("ldsOn").onclick = async () => {
+      await send("SetLDSRotation On", true);
+      setTimeout(() => setLdsAuto(true), 600);
+    };
+    $("ldsOff").onclick = async () => {
+      setLdsAuto(false);
+      await send("SetLDSRotation Off");
+    };
+    $("ldsAuto").onchange = (e) => setLdsAuto(e.target.checked);
+
+    $("watchdogChk").onchange = async (e) => applyStatus(await api("/api/settings", "POST", { safetyWatchdog: e.target.checked }));
+    $("autoChargeChk").onchange = async (e) => applyStatus(await api("/api/settings", "POST", { autoChargeIdleSec: e.target.checked ? 25 : 0 }));
+
+    $("cmdForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const cmd = $("cmdInput").value.trim();
+      if (!cmd) return;
+      $("cmdInput").value = "";
+      await send(cmd);
+    };
+
+    drawLDS([], 0, {});
+    drawUltrasound([], false);
+    api("/api/status").then(applyStatus).catch(() => {});
+  </script>
+</body>
+</html>
