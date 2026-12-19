@@ -38,5 +38,9 @@ sudo systemctl enable --now vr200-pi.service
 
 *(Falls dein Benutzer nicht `pi` heißt oder das Repo woanders liegt, passe `User=` und `ExecStart=` in `vr200-pi.service` an.)*
 
+## Dokumentation & Erkenntnisse
+
+Gesammelte Protokoll- und Hardware-Notizen (TestMode/Laden, LiDAR `8050`/`8035`, Ultraschall `US_OFF`, VR100-Unterschiede, `Upload`-Syntax und `SW_2-1-9.bin`-Aufbau) findest du in [NOTES.md](NOTES.md).
+
 ## Sicherheitshinweis
 Im `TestMode On` sind die internen Sicherheits-/Absturzabschaltungen der VR200-Firmware deaktiviert. Der Software-Watchdog über USB-Serial hat eine kleine Polling-Latenz (~1 s) und ersetzt keine echte Hardware-Abschaltung an Treppenkanten.
