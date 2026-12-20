@@ -484,6 +484,7 @@
     };
     $("tmBtn").onclick = () => send(S.testMode ? "TestMode Off" : "TestMode On");
     $("estopBtn").onclick = async () => {
+      wheelsEnabled = false;
       applyStatus((await api("/api/estop", "POST")).status);
       setLdsAuto(false);
       refreshLog();
@@ -492,9 +493,19 @@
     $("spd").oninput = (e) => $("spdV").textContent = e.target.value;
     $("dist").oninput = (e) => $("distV").textContent = `${e.target.value} mm`;
 
+    let wheelsEnabled = false;
     async function drive(dir) {
       if (!S.connected) return;
-      if (dir === "stop") return send("SetMotor LWheelDisable RWheelDisable");
+      if (dir === "stop") {
+        await send("SetMotor LWheelDist 0 RWheelDist 0 Speed 0");
+        await send("SetMotor LWheelDisable RWheelDisable");
+        wheelsEnabled = false;
+        return;
+      }
+      if (!wheelsEnabled) {
+        await send("SetMotor LWheelEnable RWheelEnable", true);
+        wheelsEnabled = true;
+      }
       const s = Number($("spd").value), d = Number($("dist").value);
       let l = 0, r = 0;
       if (dir === "fwd") { l = d; r = d; }
