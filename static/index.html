@@ -518,8 +518,11 @@
     $("vacOff").onclick = () => send("SetMotor VacuumOff");
     $("brushOn").onclick = () => send("SetMotor Brush RPM 1200", true);
     $("brushOff").onclick = () => send("SetMotor BrushDisable");
-    $("sideOn").onclick = () => send("SetMotor SideBrushEnable", true);
-    $("sideOff").onclick = () => send("SetMotor SideBrushDisable");
+    $("sideOn").onclick = async () => {
+      await send("SetMotor SideBrushEnable", true);
+      await send("SetMotor SideBrushOn SideBrushPower 700", true);
+    };
+    $("sideOff").onclick = () => send("SetMotor SideBrushOff");
     $("cleanBtn").onclick = () => send("Clean");
     $("spotBtn").onclick = () => send("Clean Spot");
     $("cleanStopBtn").onclick = () => send("Clean Stop");
